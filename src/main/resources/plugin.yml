@@ -1,0 +1,17 @@
+name: GraviGun
+version: ${project.version}
+main: com.franix.gravigun.GraviGunPlugin
+api-version: '1.21'
+author: Franix
+description: Гравитационная пушка с телекинезом
+
+commands:
+  gun:
+    description: Получить гравитационную пушку
+    usage: /gun
+    permission: gravgun.use
+
+permissions:
+  gravgun.use:
+    description: Разрешение на использование гравитационной пушки
+    default: op
