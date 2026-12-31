@@ -96,8 +96,9 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
         ItemStack item = shooter.getInventory().getItemInMainHand();
         if (!isGraviGun(item)) return;
 
-        int range = getConfig().getInt("capture-range", 20);
-        RayTraceResult result = shooter.rayTraceEntities((double) range, false);
+        // Явно используем double для дальности, чтобы избежать любых преобразований
+        double range = getConfig().getDouble("capture-range", 20.0);
+        RayTraceResult result = shooter.rayTraceEntities(range, false);
         
         if (result == null || !(result.getHitEntity() instanceof Player target)) return;
         if (target.equals(shooter)) return;
@@ -125,7 +126,7 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
 
         target.sendMessage("§c§l[!] §7Вас захватили с помощью гравитационной пушки!");
         target.playSound(target.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 0.5f);
-        target.getWorld().spawnParticle(Particle.PORTAL, target.getLocation().add(0, 1, 0), 50, 0.5, 1.0, 0.5, 0.1);
+        target.getWorld().spawnParticle(Particle.PORTAL, target.getLocation().add(0.0, 1.0, 0.0), 50, 0.5, 1.0, 0.5, 0.1);
     }
 
     @EventHandler
@@ -208,10 +209,10 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
 
     private void releasePlayer(Player player) {
         capturedPlayers.remove(player.getUniqueId());
-        long immunityTime = getConfig().getLong("fall-immunity-seconds", 3L) * 1000L;
-        fallDamageImmunity.put(player.getUniqueId(), System.currentTimeMillis() + immunityTime);
+        int immunitySeconds = getConfig().getInt("fall-immunity-seconds", 3);
+        fallDamageImmunity.put(player.getUniqueId(), System.currentTimeMillis() + (immunitySeconds * 1000L));
         player.sendMessage("§a§l[!] §7Вас освободили.");
-        player.getWorld().spawnParticle(Particle.CLOUD, player.getLocation().add(0, 1, 0), 30, 0.5, 0.5, 0.5, 0.05);
+        player.getWorld().spawnParticle(Particle.CLOUD, player.getLocation().add(0.0, 1.0, 0.0), 30, 0.5, 0.5, 0.5, 0.05);
     }
 
     private class CaptureTask extends BukkitRunnable {
@@ -219,6 +220,7 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
         public void run() {
             double holdDistance = getConfig().getDouble("hold-distance", 3.0);
             double holdHeight = getConfig().getDouble("hold-height", 1.5);
+            double range = getConfig().getDouble("capture-range", 20.0);
 
             for (Map.Entry<UUID, UUID> entry : new HashMap<>(capturedPlayers).entrySet()) {
                 UUID capturedId = entry.getKey();
@@ -238,8 +240,7 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
                     continue;
                 }
 
-                int range = getConfig().getInt("capture-range", 20);
-                RayTraceResult result = admin.rayTraceEntities((double) range, false);
+                RayTraceResult result = admin.rayTraceEntities(range, false);
                 
                 if (result == null || !result.getHitEntity().equals(captured)) {
                     releasePlayer(captured);
@@ -248,11 +249,11 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
 
                 Vector direction = admin.getLocation().getDirection().normalize();
                 Location targetLoc = admin.getEyeLocation().add(direction.multiply(holdDistance));
-                targetLoc.add(0, holdHeight - 1.5, 0);
+                targetLoc.add(0.0, holdHeight - 1.5, 0.0);
                 targetLoc.setDirection(captured.getLocation().getDirection());
 
                 captured.teleport(targetLoc);
-                captured.getWorld().spawnParticle(Particle.ENCHANT, captured.getLocation().add(0, 1, 0), 5, 0.2, 0.2, 0.2, 0.05);
+                captured.getWorld().spawnParticle(Particle.ENCHANT, captured.getLocation().add(0.0, 1.0, 0.0), 5, 0.2, 0.2, 0.2, 0.05);
             }
         }
     }
