@@ -17,7 +17,6 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
 import java.util.HashMap;
@@ -66,8 +65,8 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
         ItemStack gun = createGraviGun();
         player.getInventory().addItem(gun);
         player.sendMessage("§b§l[Грави-пушка] §aВы получили гравитационную пушку!");
-        player.sendMessage("§7• Наведитесь на игрока и нажмите §eЛКМ §7для захвата");
-        player.sendMessage("§7• §oУдерживайте ЛКМ, чтобы управлять игроком");
+        player.sendMessage("§7• Наведитесь на игрока и нажмите §eЛКМ §7или §eПКМ §7для захвата");
+        player.sendMessage("§7• §oУдерживайте пушку в руке, чтобы управлять игроком");
         return true;
     }
 
@@ -88,6 +87,7 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
         return isGun != null && isGun == 1;
     }
 
+    // ================= ЛКМ (взмах рукой) =================
     @EventHandler
     public void onArmSwing(PlayerAnimationEvent event) {
         if (event.getAnimationType() != PlayerAnimationType.ARM_SWING) return;
@@ -96,174 +96,5 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
         ItemStack item = shooter.getInventory().getItemInMainHand();
         if (!isGraviGun(item)) return;
 
-        // Читаем как int, чтобы идеально совпасть с требованиями API
         int range = getConfig().getInt("capture-range", 20);
-        
-        // Вызываем метод ровно с теми параметрами, которые просит компилятор: (int, boolean)
-        RayTraceResult result = shooter.rayTraceEntities(range, false);
-        
-        if (result == null || !(result.getHitEntity() instanceof Player target)) return;
-        if (target.equals(shooter)) return;
-
-        if (capturedPlayers.containsKey(target.getUniqueId())) {
-            UUID currentCaptor = capturedPlayers.get(target.getUniqueId());
-            if (currentCaptor.equals(shooter.getUniqueId())) {
-                releasePlayer(target);
-                shooter.sendMessage("§b§l[Грави-пушка] §7Игрок §e" + target.getName() + " §7освобождён.");
-                return;
-            }
-        }
-
-        UUID previousCaptured = getCapturedBy(shooter.getUniqueId());
-        if (previousCaptured != null) {
-            Player prev = Bukkit.getPlayer(previousCaptured);
-            if (prev != null) releasePlayer(prev);
-        }
-
-        capturedPlayers.put(target.getUniqueId(), shooter.getUniqueId());
-        fallDamageImmunity.put(target.getUniqueId(), System.currentTimeMillis() + 5000L);
-
-        shooter.sendMessage("§b§l[Грави-пушка] §aЗахвачен игрок §e" + target.getName() + "§a!");
-        shooter.playSound(shooter.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.5f, 2.0f);
-
-        target.sendMessage("§c§l[!] §7Вас захватили с помощью гравитационной пушки!");
-        target.playSound(target.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 0.5f);
-        target.getWorld().spawnParticle(Particle.PORTAL, target.getLocation().add(0.0, 1.0, 0.0), 50, 0.5, 1.0, 0.5, 0.1);
-    }
-
-    @EventHandler
-    public void onItemHeld(PlayerItemHeldEvent event) {
-        UUID capturedId = getCapturedBy(event.getPlayer().getUniqueId());
-        if (capturedId != null) {
-            Player captured = Bukkit.getPlayer(capturedId);
-            if (captured != null) releasePlayer(captured);
-        }
-    }
-
-    @EventHandler
-    public void onQuit(PlayerQuitEvent event) {
-        UUID id = event.getPlayer().getUniqueId();
-        UUID capturedId = getCapturedBy(id);
-        if (capturedId != null) {
-            Player captured = Bukkit.getPlayer(capturedId);
-            if (captured != null) releasePlayer(captured);
-        }
-        capturedPlayers.remove(id);
-        fallDamageImmunity.remove(id);
-    }
-
-    @EventHandler
-    public void onPlayerMove(PlayerMoveEvent event) {
-        Player player = event.getPlayer();
-        if (capturedPlayers.containsKey(player.getUniqueId())) {
-            Location from = event.getFrom();
-            Location to = event.getTo();
-            if (to != null && (from.getX() != to.getX() || from.getY() != to.getY() || from.getZ() != to.getZ())) {
-                event.setCancelled(true);
-            }
-        }
-    }
-
-    @EventHandler
-    public void onBlockBreak(BlockBreakEvent event) {
-        if (capturedPlayers.containsKey(event.getPlayer().getUniqueId())) {
-            event.setCancelled(true);
-        }
-    }
-
-    @EventHandler
-    public void onBlockPlace(BlockPlaceEvent event) {
-        if (capturedPlayers.containsKey(event.getPlayer().getUniqueId())) {
-            event.setCancelled(true);
-        }
-    }
-
-    @EventHandler
-    public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
-        if (event.getDamager() instanceof Player player) {
-            if (capturedPlayers.containsKey(player.getUniqueId())) {
-                event.setCancelled(true);
-            }
-        }
-    }
-
-    @EventHandler(priority = EventPriority.HIGH)
-    public void onEntityDamage(EntityDamageEvent event) {
-        if (event.getEntity() instanceof Player player) {
-            if (event.getCause() == EntityDamageEvent.DamageCause.FALL) {
-                Long immunityUntil = fallDamageImmunity.get(player.getUniqueId());
-                if (immunityUntil != null && System.currentTimeMillis() < immunityUntil) {
-                    event.setCancelled(true);
-                    fallDamageImmunity.remove(player.getUniqueId());
-                }
-            }
-        }
-    }
-
-    private UUID getCapturedBy(UUID adminId) {
-        for (Map.Entry<UUID, UUID> entry : capturedPlayers.entrySet()) {
-            if (entry.getValue().equals(adminId)) {
-                return entry.getKey();
-            }
-        }
-        return null;
-    }
-
-    private void releasePlayer(Player player) {
-        capturedPlayers.remove(player.getUniqueId());
-        int immunitySeconds = getConfig().getInt("fall-immunity-seconds", 3);
-        long immunityMillis = (long) immunitySeconds * 1000L;
-        fallDamageImmunity.put(player.getUniqueId(), System.currentTimeMillis() + immunityMillis);
-        player.sendMessage("§a§l[!] §7Вас освободили.");
-        player.getWorld().spawnParticle(Particle.CLOUD, player.getLocation().add(0.0, 1.0, 0.0), 30, 0.5, 0.5, 0.5, 0.05);
-    }
-
-    private class CaptureTask extends BukkitRunnable {
-        @Override
-        public void run() {
-            int distInt = getConfig().getInt("hold-distance", 3);
-            double holdDistance = (double) distInt;
-
-            int heightInt = getConfig().getInt("hold-height", 1);
-            double holdHeight = (double) heightInt;
-
-            // Читаем как int для rayTraceEntities
-            int range = getConfig().getInt("capture-range", 20);
-
-            for (Map.Entry<UUID, UUID> entry : new HashMap<>(capturedPlayers).entrySet()) {
-                UUID capturedId = entry.getKey();
-                UUID adminId = entry.getValue();
-
-                Player admin = Bukkit.getPlayer(adminId);
-                Player captured = Bukkit.getPlayer(capturedId);
-
-                if (admin == null || captured == null) {
-                    capturedPlayers.remove(capturedId);
-                    continue;
-                }
-
-                ItemStack item = admin.getInventory().getItemInMainHand();
-                if (!isGraviGun(item)) {
-                    releasePlayer(captured);
-                    continue;
-                }
-
-                // Вызываем метод ровно с теми параметрами, которые просит компилятор: (int, boolean)
-                RayTraceResult result = admin.rayTraceEntities(range, false);
-                
-                if (result == null || !result.getHitEntity().equals(captured)) {
-                    releasePlayer(captured);
-                    continue;
-                }
-
-                Vector direction = admin.getLocation().getDirection().normalize();
-                Location targetLoc = admin.getEyeLocation().add(direction.multiply(holdDistance));
-                targetLoc.add(0.0, holdHeight - 1.5, 0.0);
-                targetLoc.setDirection(captured.getLocation().getDirection());
-
-                captured.teleport(targetLoc);
-                captured.getWorld().spawnParticle(Particle.ENCHANT, captured.getLocation().add(0.0, 1.0, 0.0), 5, 0.2, 0.2, 0.2, 0.05);
-            }
-        }
-    }
-}
+        // RayTrace используется ТОЛЬКО для
