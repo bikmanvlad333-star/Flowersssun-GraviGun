@@ -96,9 +96,12 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
         ItemStack item = shooter.getInventory().getItemInMainHand();
         if (!isGraviGun(item)) return;
 
-        // Явно используем double для дальности, чтобы избежать любых преобразований
-        double range = getConfig().getDouble("capture-range", 20.0);
-        RayTraceResult result = shooter.rayTraceEntities(range, false);
+        // ПУЛЕНЕПРОБИВАЕМОЕ ЧТЕНИЕ КОНФИГА (исключает ошибку double -> int)
+        int rangeInt = getConfig().getInt("capture-range", 20);
+        double range = (double) rangeInt;
+
+        // Используем современный API Paper без двусмысленности
+        RayTraceResult result = shooter.rayTraceEntities(range, org.bukkit.FluidCollisionMode.NEVER, false);
         
         if (result == null || !(result.getHitEntity() instanceof Player target)) return;
         if (target.equals(shooter)) return;
@@ -210,7 +213,8 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
     private void releasePlayer(Player player) {
         capturedPlayers.remove(player.getUniqueId());
         int immunitySeconds = getConfig().getInt("fall-immunity-seconds", 3);
-        fallDamageImmunity.put(player.getUniqueId(), System.currentTimeMillis() + (immunitySeconds * 1000L));
+        long immunityMillis = (long) immunitySeconds * 1000L;
+        fallDamageImmunity.put(player.getUniqueId(), System.currentTimeMillis() + immunityMillis);
         player.sendMessage("§a§l[!] §7Вас освободили.");
         player.getWorld().spawnParticle(Particle.CLOUD, player.getLocation().add(0.0, 1.0, 0.0), 30, 0.5, 0.5, 0.5, 0.05);
     }
@@ -218,9 +222,15 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
     private class CaptureTask extends BukkitRunnable {
         @Override
         public void run() {
-            double holdDistance = getConfig().getDouble("hold-distance", 3.0);
-            double holdHeight = getConfig().getDouble("hold-height", 1.5);
-            double range = getConfig().getDouble("capture-range", 20.0);
+            // ПУЛЕНЕПРОБИВАЕМОЕ ЧТЕНИЕ КОНФИГА
+            int distInt = getConfig().getInt("hold-distance", 3);
+            double holdDistance = (double) distInt;
+
+            int heightInt = getConfig().getInt("hold-height", 1);
+            double holdHeight = (double) heightInt;
+
+            int rangeInt = getConfig().getInt("capture-range", 20);
+            double range = (double) rangeInt;
 
             for (Map.Entry<UUID, UUID> entry : new HashMap<>(capturedPlayers).entrySet()) {
                 UUID capturedId = entry.getKey();
@@ -240,7 +250,7 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
                     continue;
                 }
 
-                RayTraceResult result = admin.rayTraceEntities(range, false);
+                RayTraceResult result = admin.rayTraceEntities(range, org.bukkit.FluidCollisionMode.NEVER, false);
                 
                 if (result == null || !result.getHitEntity().equals(captured)) {
                     releasePlayer(captured);
