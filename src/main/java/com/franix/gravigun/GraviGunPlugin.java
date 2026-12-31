@@ -96,12 +96,11 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
         ItemStack item = shooter.getInventory().getItemInMainHand();
         if (!isGraviGun(item)) return;
 
-        // ПУЛЕНЕПРОБИВАЕМОЕ ЧТЕНИЕ КОНФИГА (исключает ошибку double -> int)
-        int rangeInt = getConfig().getInt("capture-range", 20);
-        double range = (double) rangeInt;
-
-        // Используем современный API Paper без двусмысленности
-        RayTraceResult result = shooter.rayTraceEntities(range, org.bukkit.FluidCollisionMode.NEVER, false);
+        // Читаем как int, чтобы идеально совпасть с требованиями API
+        int range = getConfig().getInt("capture-range", 20);
+        
+        // Вызываем метод ровно с теми параметрами, которые просит компилятор: (int, boolean)
+        RayTraceResult result = shooter.rayTraceEntities(range, false);
         
         if (result == null || !(result.getHitEntity() instanceof Player target)) return;
         if (target.equals(shooter)) return;
@@ -222,15 +221,14 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
     private class CaptureTask extends BukkitRunnable {
         @Override
         public void run() {
-            // ПУЛЕНЕПРОБИВАЕМОЕ ЧТЕНИЕ КОНФИГА
             int distInt = getConfig().getInt("hold-distance", 3);
             double holdDistance = (double) distInt;
 
             int heightInt = getConfig().getInt("hold-height", 1);
             double holdHeight = (double) heightInt;
 
-            int rangeInt = getConfig().getInt("capture-range", 20);
-            double range = (double) rangeInt;
+            // Читаем как int для rayTraceEntities
+            int range = getConfig().getInt("capture-range", 20);
 
             for (Map.Entry<UUID, UUID> entry : new HashMap<>(capturedPlayers).entrySet()) {
                 UUID capturedId = entry.getKey();
@@ -250,7 +248,8 @@ public class GraviGunPlugin extends JavaPlugin implements Listener {
                     continue;
                 }
 
-                RayTraceResult result = admin.rayTraceEntities(range, org.bukkit.FluidCollisionMode.NEVER, false);
+                // Вызываем метод ровно с теми параметрами, которые просит компилятор: (int, boolean)
+                RayTraceResult result = admin.rayTraceEntities(range, false);
                 
                 if (result == null || !result.getHitEntity().equals(captured)) {
                     releasePlayer(captured);
